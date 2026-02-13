@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋游戏 - 在线对战</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            text-align: center;
+            max-width: 600px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        .game-links {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .game-button {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            text-decoration: none;
+            padding: 20px 40px;
+            border-radius: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+        }
+        .game-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.4);
+        }
+        .game-button.v2 {
+            background: linear-gradient(45deg, #2196F3, #1976D2);
+            box-shadow: 0 5px 15px rgba(33, 150, 243, 0.3);
+        }
+        .game-button.v2:hover {
+            box-shadow: 0 8px 25px rgba(33, 150, 243, 0.4);
+        }
+        .description {
+            color: #666;
+            font-size: 1.1em;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        .features {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+        .features h3 {
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .features ul {
+            list-style: none;
+            padding: 0;
+        }
+        .features li {
+            padding: 5px 0;
+            color: #555;
+        }
+        .features li:before {
+            content: "✅ ";
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 五子棋游戏</h1>
+        <p class="description">
+            欢迎来到在线五子棋游戏！选择你喜欢的版本开始游戏，支持双人对战和AI对战模式。
+        </p>
+        
+        <div class="features">
+            <h3>🎮 游戏特色</h3>
+            <ul>
+                <li>双人对战模式 - 与朋友在线对战</li>
+                <li>AI智能对战 - 挑战不同难度的人工智能</li>
+                <li>悔棋功能 - 支持撤销上一步操作</li>
+                <li>响应式设计 - 适配手机和电脑</li>
+                <li>无需下载 - 直接在浏览器中游玩</li>
+            </ul>
+        </div>
+
+        <div class="game-links">
+            <a href="五子棋v2.html" class="game-button v2">
+                🚀 五子棋v2 - 最新版本
+            </a>
+            <a href="五子棋v1.html" class="game-button">
+                🎯 五子棋v1 - 经典版本
+            </a>
+            <a href="五子棋网页版.html" class="game-button">
+                🌟 五子棋网页版 - 基础版本
+            </a>
+        </div>
+
+        <p style="margin-top: 30px; color: #888; font-size: 0.9em;">
+            💡 提示：点击任意版本即可开始游戏，建议收藏此页面方便下次访问
+        </p>
+    </div>
+</body>
+</html>

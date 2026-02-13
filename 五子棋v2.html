@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋游戏 v2</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background-color: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .board-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(15, 40px);
+            grid-template-rows: repeat(15, 40px);
+            gap: 0;
+            border: 2px solid #333;
+            background-color: #f0d9b5;
+        }
+        .board-cell {
+            width: 40px;
+            height: 40px;
+            border: 1px solid #999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            position: relative;
+        }
+        .board-cell:hover {
+            background-color: #e0c8a0;
+        }
+        .board-cell.black {
+            color: #000;
+        }
+        .board-cell.white {
+            color: #fff;
+            text-shadow: 0 0 3px #000, 0 0 6px #000;
+        }
+        .game-mode {
+            margin-bottom: 20px;
+        }
+        .game-mode button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-right: 10px;
+            background-color: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .game-mode button.active {
+            background-color: #4CAF50;
+            color: white;
+            border-color: #45a049;
+        }
+        .ai-difficulty {
+            margin-bottom: 20px;
+        }
+        .ai-difficulty input {
+            width: 200px;
+            margin-left: 10px;
+        }
+        .first-player {
+            margin-bottom: 20px;
+        }
+        .first-player button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-right: 10px;
+            background-color: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .first-player button.active {
+            background-color: #4CAF50;
+            color: white;
+            border-color: #45a049;
+        }
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .controls button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-left: 10px;
+            background-color: #f0f0f0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .controls button:hover {
+            background-color: #e0e0e0;
+        }
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        class AI {
+            constructor(difficulty) {
+                this.difficulty = difficulty;
+                this.MAX_DEPTH = difficulty <= 3 ? 1 : difficulty <= 6 ? 2 : difficulty <= 8 ? 3 : 4;
+            }
+
+            evaluate(board, player) {
+                let score = 0;
+                const BOARD_SIZE = 15;
+
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] === player) {
+                            score += this.evaluateLine(board, i, j, 0, 1);
+                            score += this.evaluateLine(board, i, j, 1, 0);
+                            score += this.evaluateLine(board, i, j, 1, 1);
+                            score += this.evaluateLine(board, i, j, 1, -1);
+                        }
+                    }
+                }
+
+                return score;
+            }
+
+            evaluateLine(board, row, col, dx, dy) {
+                const BOARD_SIZE = 15;
+                let count = 0;
+                let empty = 0;
+                let blocked = 0;
+
+                for (let i = -4; i <= 4; i++) {
+                    const x = row + i * dx;
+                    const y = col + i * dy;
+
+                    if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) {
+                        if (board[x][y] === board[row][col]) {
+                            count++;
+                        } else if (board[x][y] === 0) {
+                            empty++;
+                        } else {
+                            blocked++;
+                        }
+                    }
+                }
+
+                if (count >= 5) return 100000;
+                if (count === 4 && empty >= 2) return 10000;
+                if (count === 3 && empty >= 2) return 1000;
+                if (count === 2 && empty >= 3) return 100;
+                if (count === 1 && empty >= 4) return 10;
+
+                return 0;
+            }
+
+            minimax(board, depth, isMaximizing, alpha, beta) {
+                const BOARD_SIZE = 15;
+
+                // 检查是否有获胜者
+                const winner = this.checkWinner(board);
+                if (winner === 2) return 1000000 + depth;
+                if (winner === 1) return -1000000 - depth;
+                if (depth === 0) {
+                    return this.evaluate(board, 2) - this.evaluate(board, 1);
+                }
+
+                if (isMaximizing) {
+                    let maxScore = -Infinity;
+                    // 按优先级排序候选位置
+                    const candidates = this.getCandidateMoves(board, 2);
+                    for (const { i, j } of candidates) {
+                        board[i][j] = 2;
+                        const score = this.minimax(board, depth - 1, false, alpha, beta);
+                        board[i][j] = 0;
+                        maxScore = Math.max(maxScore, score);
+                        alpha = Math.max(alpha, score);
+                        if (beta <= alpha) break;
+                    }
+                    return maxScore;
+                } else {
+                    let minScore = Infinity;
+                    // 按优先级排序候选位置
+                    const candidates = this.getCandidateMoves(board, 1);
+                    for (const { i, j } of candidates) {
+                        board[i][j] = 1;
+                        const score = this.minimax(board, depth - 1, true, alpha, beta);
+                        board[i][j] = 0;
+                        minScore = Math.min(minScore, score);
+                        beta = Math.min(beta, score);
+                        if (beta <= alpha) break;
+                    }
+                    return minScore;
+                }
+            }
+
+            checkWinner(board) {
+                const BOARD_SIZE = 15;
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] !== 0) {
+                            if (this.checkLine(board, i, j, 0, 1) ||
+                                this.checkLine(board, i, j, 1, 0) ||
+                                this.checkLine(board, i, j, 1, 1) ||
+                                this.checkLine(board, i, j, 1, -1)) {
+                                return board[i][j];
+                            }
+                        }
+                    }
+                }
+                return null;
+            }
+
+            checkLine(board, row, col, dx, dy) {
+                const BOARD_SIZE = 15;
+                const player = board[row][col];
+                let count = 1;
+
+                // 向一个方向
+                let x = row + dx;
+                let y = col + dy;
+                while (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[x][y] === player) {
+                    count++;
+                    x += dx;
+                    y += dy;
+                }
+
+                // 向另一个方向
+                x = row - dx;
+                y = col - dy;
+                while (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[x][y] === player) {
+                    count++;
+                    x -= dx;
+                    y -= dy;
+                }
+
+                return count >= 5;
+            }
+
+            getCandidateMoves(board, player) {
+                const BOARD_SIZE = 15;
+                const candidates = [];
+
+                // 优先检查能获胜的位置
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] === 0) {
+                            board[i][j] = player;
+                            if (this.checkWinner(board)) {
+                                board[i][j] = 0;
+                                return [{ i, j }]; // 直接返回获胜位置
+                            }
+                            board[i][j] = 0;
+                        }
+                    }
+                }
+
+                // 然后检查需要防守的位置
+                const opponent = player === 1 ? 2 : 1;
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] === 0) {
+                            board[i][j] = opponent;
+                            if (this.checkWinner(board)) {
+                                board[i][j] = 0;
+                                candidates.push({ i, j, priority: 100 });
+                            }
+                            board[i][j] = 0;
+                        }
+                    }
+                }
+
+                // 最后检查其他位置
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] === 0) {
+                            // 只检查有棋子周围的位置
+                            let hasNeighbor = false;
+                            for (let dx = -2; dx <= 2; dx++) {
+                                for (let dy = -2; dy <= 2; dy++) {
+                                    if (dx === 0 && dy === 0) continue;
+                                    const x = i + dx;
+                                    const y = j + dy;
+                                    if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[x][y] !== 0) {
+                                        hasNeighbor = true;
+                                        break;
+                                    }
+                                }
+                                if (hasNeighbor) break;
+                            }
+                            if (hasNeighbor) {
+                                candidates.push({ i, j, priority: 1 });
+                            }
+                        }
+                    }
+                }
+
+                // 如果没有候选，下在中心
+                if (candidates.length === 0) {
+                    return [{ i: 7, j: 7 }];
+                }
+
+                // 按优先级排序
+                candidates.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+
+                return candidates;
+            }
+
+            findBestMove(board) {
+                const BOARD_SIZE = 15;
+                let bestScore = -Infinity;
+                let bestMove = null;
+
+                // 首先检查是否能直接获胜
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] === 0) {
+                            board[i][j] = 2;
+                            if (this.checkWinner(board)) {
+                                board[i][j] = 0;
+                                return [i, j];
+                            }
+                            board[i][j] = 0;
+                        }
+                    }
+                }
+
+                // 然后检查是否需要防守
+                for (let i = 0; i < BOARD_SIZE; i++) {
+                    for (let j = 0; j < BOARD_SIZE; j++) {
+                        if (board[i][j] === 0) {
+                            board[i][j] = 1;
+                            if (this.checkWinner(board)) {
+                                board[i][j] = 0;
+                                return [i, j];
+                            }
+                            board[i][j] = 0;
+                        }
+                    }
+                }
+
+                // 最后进行搜索
+                const candidates = this.getCandidateMoves(board, 2);
+                for (const { i, j } of candidates) {
+                    board[i][j] = 2;
+                    const score = this.minimax(board, this.MAX_DEPTH, false, -Infinity, Infinity);
+                    board[i][j] = 0;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMove = [i, j];
+                    }
+                }
+
+                // 如果没有找到最佳移动，下在中心
+                if (!bestMove) {
+                    return [7, 7];
+                }
+
+                return bestMove;
+            }
+        }
+
+        const Board = () => {
+            const BOARD_SIZE = 15;
+            const [board, setBoard] = useState(Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(0)));
+            const [currentPlayer, setCurrentPlayer] = useState(1);
+            const [gameOver, setGameOver] = useState(false);
+            const [winner, setWinner] = useState(null);
+            const [gameMode, setGameMode] = useState('pvp');
+            const [aiDifficulty, setAiDifficulty] = useState(1);
+            const [ai, setAi] = useState(new AI(1));
+            const [moveHistory, setMoveHistory] = useState([]);
+
+            const handleClick = (row, col) => {
+                if (gameOver || board[row][col] !== 0) return;
+
+                const newBoard = board.map(r => r.slice());
+                newBoard[row][col] = currentPlayer;
+                setBoard(newBoard);
+                setMoveHistory([...moveHistory, { row, col, player: currentPlayer }]);
+
+                if (checkWin(newBoard, row, col)) {
+                    setGameOver(true);
+                    setWinner(currentPlayer);
+                    return;
+                }
+
+                if (checkDraw(newBoard)) {
+                    setGameOver(true);
+                    setWinner('draw');
+                    return;
+                }
+
+                if (gameMode === 'pvp') {
+                    setCurrentPlayer(currentPlayer === 1 ? 2 : 1);
+                } else {
+                    setCurrentPlayer(2);
+                }
+            };
+
+            useEffect(() => {
+                if (gameMode === 'pve' && currentPlayer === 2 && !gameOver) {
+                    // 使用setTimeout让浏览器有时间渲染
+                    setTimeout(() => {
+                        const bestMove = ai.findBestMove(board);
+                        if (bestMove) {
+                            const [row, col] = bestMove;
+                            const newBoard = board.map(r => r.slice());
+                            newBoard[row][col] = 2;
+                            setBoard(newBoard);
+                            setMoveHistory([...moveHistory, { row, col, player: 2 }]);
+
+                            if (checkWin(newBoard, row, col)) {
+                                setGameOver(true);
+                                setWinner(2);
+                                return;
+                            }
+
+                            if (checkDraw(newBoard)) {
+                                setGameOver(true);
+                                setWinner('draw');
+                                return;
+                            }
+
+                            setCurrentPlayer(1);
+                        }
+                    }, 100);
+                }
+            }, [currentPlayer, gameMode, gameOver, board, moveHistory]);
+
+            const checkWin = (board, row, col) => {
+                const directions = [
+                    [0, 1], [1, 0], [1, 1], [1, -1]
+                ];
+
+                for (const [dx, dy] of directions) {
+                    let count = 1;
+                    let x = row + dx;
+                    let y = col + dy;
+
+                    while (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[x][y] === board[row][col]) {
+                        count++;
+                        x += dx;
+                        y += dy;
+                    }
+
+                    x = row - dx;
+                    y = col - dy;
+
+                    while (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[x][y] === board[row][col]) {
+                        count++;
+                        x -= dx;
+                        y -= dy;
+                    }
+
+                    if (count >= 5) return true;
+                }
+
+                return false;
+            };
+
+            const checkDraw = (board) => {
+                return board.every(row => row.every(cell => cell !== 0));
+            };
+
+            const resetGame = () => {
+                setBoard(Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(0)));
+                setCurrentPlayer(1);
+                setGameOver(false);
+                setWinner(null);
+                setMoveHistory([]);
+            };
+
+            const undoMove = () => {
+                if (moveHistory.length === 0) return;
+
+                const newBoard = board.map(r => r.slice());
+                const lastMove = moveHistory[moveHistory.length - 1];
+                newBoard[lastMove.row][lastMove.col] = 0;
+                setBoard(newBoard);
+                setMoveHistory(moveHistory.slice(0, -1));
+
+                if (gameMode === 'pvp') {
+                    setCurrentPlayer(lastMove.player);
+                } else {
+                    if (lastMove.player === 1) {
+                        setCurrentPlayer(2);
+                    } else {
+                        setCurrentPlayer(1);
+                    }
+                }
+            };
+
+            const changeGameMode = (mode) => {
+                setGameMode(mode);
+                resetGame();
+            };
+
+            const changeAiDifficulty = (difficulty) => {
+                setAiDifficulty(difficulty);
+                setAi(new AI(difficulty));
+            };
+
+            const changeFirstPlayer = (player) => {
+                setCurrentPlayer(player);
+                resetGame();
+            };
+
+            return (
+                <div className="board-container">
+                    <h1>五子棋游戏 v2</h1>
+                    <div className="game-mode">
+                        <button onClick={() => changeGameMode('pvp')} className={gameMode === 'pvp' ? 'active' : ''}>双人对战</button>
+                        <button onClick={() => changeGameMode('pve')} className={gameMode === 'pve' ? 'active' : ''}>AI对战</button>
+                    </div>
+                    {gameMode === 'pve' && (
+                        <div className="ai-difficulty">
+                            <p>AI难度：{aiDifficulty}级</p>
+                            <input
+                                type="range"
+                                min="1"
+                                max="10"
+                                value={aiDifficulty}
+                                onChange={(e) => changeAiDifficulty(parseInt(e.target.value))}
+                            />
+                        </div>
+                    )}
+                    <div className="first-player">
+                        <p>先后手：</p>
+                        <button onClick={() => changeFirstPlayer(1)} className={currentPlayer === 1 ? 'active' : ''}>黑棋先下</button>
+                        <button onClick={() => changeFirstPlayer(2)} className={currentPlayer === 2 ? 'active' : ''}>白棋先下</button>
+                    </div>
+                    {gameOver && (
+                        <div className="game-over">
+                            {winner === 'draw' ? '和棋！' : winner === 1 ? '黑棋获胜！' : '白棋获胜！'}
+                        </div>
+                    )}
+                    <div className="board">
+                        {board.map((row, rowIndex) => (
+                            <div key={rowIndex} className="board-row">
+                                {row.map((cell, colIndex) => (
+                                    <div
+                                        key={colIndex}
+                                        className={`board-cell ${cell === 1 ? 'black' : cell === 2 ? 'white' : ''}`}
+                                        onClick={() => handleClick(rowIndex, colIndex)}
+                                    >
+                                        {cell === 1 ? '●' : cell === 2 ? '●' : ''}
+                                    </div>
+                                ))}
+                            </div>
+                        ))}
+                    </div>
+                    <div className="controls">
+                        <p>当前玩家：{currentPlayer === 1 ? '黑棋' : '白棋'}</p>
+                        <button onClick={resetGame}>重新开始</button>
+                        <button onClick={undoMove}>悔棋</button>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.createRoot(document.getElementById('root')).render(
+            <React.StrictMode>
+                <Board />
+            </React.StrictMode>
+        );
+    </script>
+</body>
+</html>
